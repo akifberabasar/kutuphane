@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kütüphane — Kitap Mağazası</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Segoe UI", Arial, sans-serif; }
+  :root { --turuncu: #f27a1a; --gri: #f3f3f3; --koyu: #333; }
+  body { background: var(--gri); color: var(--koyu); }
+
+  header {
+    background: var(--turuncu); color: #fff; padding: 14px 24px;
+    display: flex; align-items: center; gap: 20px; position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { font-size: 22px; font-weight: 800; letter-spacing: -.5px; }
+  .arama { flex: 1; max-width: 520px; }
+  .arama input {
+    width: 100%; padding: 10px 14px; border: none; border-radius: 6px; font-size: 14px;
+  }
+  .sepet { font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .sepet .sayi {
+    background: #fff; color: var(--turuncu); border-radius: 50%;
+    min-width: 24px; height: 24px; display: inline-flex; align-items: center;
+    justify-content: center; font-size: 13px; font-weight: 700;
+  }
+
+  .kategoriler { display: flex; gap: 8px; padding: 16px 24px; flex-wrap: wrap; }
+  .kategoriler button {
+    border: 1px solid #ddd; background: #fff; padding: 7px 16px; border-radius: 20px;
+    cursor: pointer; font-size: 13px; transition: .15s;
+  }
+  .kategoriler button.aktif { background: var(--turuncu); color: #fff; border-color: var(--turuncu); }
+
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px; padding: 0 24px 40px;
+  }
+  .kart {
+    background: #fff; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column;
+    transition: .15s; border: 1px solid #eee;
+  }
+  .kart:hover { box-shadow: 0 4px 16px rgba(0,0,0,.12); transform: translateY(-2px); }
+  .kapak {
+    height: 200px; background: linear-gradient(135deg, #ffd9b3, #ffe9d6);
+    display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center;
+  }
+  .kapak span { font-size: 15px; font-weight: 700; color: #b35900; }
+  .bilgi { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .bilgi .yazar { font-size: 12px; color: #888; }
+  .bilgi .ad { font-size: 14px; font-weight: 600; line-height: 1.3; }
+  .puan { color: var(--turuncu); font-size: 13px; }
+  .fiyat { font-size: 18px; font-weight: 800; color: var(--turuncu); margin-top: auto; }
+  .stok-yok { font-size: 12px; color: #c00; font-weight: 600; }
+  .kart button {
+    border: none; background: var(--turuncu); color: #fff; padding: 9px; border-radius: 6px;
+    cursor: pointer; font-weight: 600; font-size: 13px;
+  }
+  .kart button:disabled { background: #ccc; cursor: not-allowed; }
+
+  .bos { padding: 60px; text-align: center; color: #999; grid-column: 1/-1; }
+
+  .mod-buton {
+    background: rgba(255,255,255,.2); color: #fff; border: 1px solid rgba(255,255,255,.5);
+    padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;
+  }
+  .mod-buton:hover { background: rgba(255,255,255,.3); }
+
+  .admin { padding: 24px; }
+  .admin-form {
+    background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 24px; border: 1px solid #eee;
+  }
+  .admin-form h2 { font-size: 16px; margin-bottom: 14px; }
+  .form-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px;
+  }
+  .form-grid input, .form-grid select {
+    padding: 9px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px;
+  }
+  .form-aksiyon { margin-top: 14px; display: flex; gap: 10px; }
+  .form-aksiyon button {
+    border: none; padding: 9px 18px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px;
+  }
+  #kaydetBtn { background: var(--turuncu); color: #fff; }
+  #vazgecBtn { background: #eee; color: #555; }
+
+  .admin-tablo { width: 100%; background: #fff; border-radius: 8px; border-collapse: collapse; overflow: hidden; }
+  .admin-tablo th, .admin-tablo td {
+    text-align: left; padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #f0f0f0;
+  }
+  .admin-tablo th { background: #fafafa; font-weight: 700; color: #666; font-size: 12px; }
+  .admin-tablo .satir-btn {
+    border: none; background: none; cursor: pointer; font-size: 13px; padding: 4px 8px; border-radius: 4px;
+  }
+  .satir-btn.duzenle { color: #1a73e8; }
+  .satir-btn.sil { color: #c00; }
+  .satir-btn:hover { background: #f3f3f3; }
+  .stok-az { color: #c00; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📚 Kütüphane</h1>
+  <div class="arama">
+    <input id="arama" type="text" placeholder="Kitap veya yazar ara...">
+  </div>
+  <div class="sepet">🛒 Sepet <span class="sayi" id="sepetSayi">0</span></div>
+  <button id="modSwitch" class="mod-buton">⚙️ Yönetim</button>
+</header>
+
+<!-- MAĞAZA GÖRÜNÜMÜ -->
+<div id="magazaGorunum">
+  <div class="kategoriler" id="kategoriler"></div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<!-- ADMİN PANELİ -->
+<div id="adminGorunum" class="admin" style="display:none;">
+  <div class="admin-form">
+    <h2 id="formBaslik">Yeni Kitap Ekle</h2>
+    <input type="hidden" id="duzenleId">
+    <div class="form-grid">
+      <input id="fAd" placeholder="Kitap adı">
+      <input id="fYazar" placeholder="Yazar">
+      <input id="fFiyat" type="number" step="0.01" placeholder="Fiyat (₺)">
+      <input id="fStok" type="number" placeholder="Stok adedi">
+      <select id="fKategori">
+        <option>Roman</option>
+        <option>Distopya</option>
+        <option>Tarih</option>
+      </select>
+      <input id="fPuan" type="number" step="0.1" min="0" max="5" placeholder="Puan (0-5)">
+    </div>
+    <div class="form-aksiyon">
+      <button id="kaydetBtn" onclick="kaydet()">Ekle</button>
+      <button id="vazgecBtn" onclick="formuSifirla()" style="display:none;">Vazgeç</button>
+    </div>
+  </div>
+
+  <table class="admin-tablo">
+    <thead>
+      <tr><th>Ad</th><th>Yazar</th><th>Kategori</th><th>Fiyat</th><th>Stok</th><th>Puan</th><th></th></tr>
+    </thead>
+    <tbody id="adminTablo"></tbody>
+  </table>
+</div>
+
+<script>
+const API = "http://localhost:5000/api/kitaplar";
+const kategoriler = ["Tümü", "Roman", "Distopya", "Tarih"];
+let sepet = 0;
+let seciliKategori = "Tümü";
+let aramaMetni = "";
+
+// Kategori butonlarını çiz
+const katDiv = document.getElementById("kategoriler");
+kategoriler.forEach(k => {
+  const b = document.createElement("button");
+  b.textContent = k;
+  if (k === "Tümü") b.classList.add("aktif");
+  b.onclick = () => {
+    document.querySelectorAll("#kategoriler button").forEach(x => x.classList.remove("aktif"));
+    b.classList.add("aktif");
+    seciliKategori = k;
+    kitaplariGetir();
+  };
+  katDiv.appendChild(b);
+});
+
+// Arama (yazdıkça)
+document.getElementById("arama").oninput = (e) => {
+  aramaMetni = e.target.value;
+  kitaplariGetir();
+};
+
+// API'den kitapları çek
+async function kitaplariGetir() {
+  const url = `${API}?ara=${encodeURIComponent(aramaMetni)}&kategori=${encodeURIComponent(seciliKategori)}`;
+  try {
+    const res = await fetch(url);
+    const kitaplar = await res.json();
+    ciz(kitaplar);
+  } catch {
+    document.getElementById("grid").innerHTML =
+      `<div class="bos">⚠️ API'ye bağlanılamadı. Backend çalışıyor mu? (http://localhost:5000)</div>`;
+  }
+}
+
+// Kartları ekrana bas
+function ciz(kitaplar) {
+  const grid = document.getElementById("grid");
+  if (!kitaplar.length) {
+    grid.innerHTML = `<div class="bos">Sonuç bulunamadı 🔍</div>`;
+    return;
+  }
+  grid.innerHTML = kitaplar.map(k => `
+    <div class="kart">
+      <div class="kapak"><span>${k.ad}</span></div>
+      <div class="bilgi">
+        <div class="ad">${k.ad}</div>
+        <div class="yazar">${k.yazar}</div>
+        <div class="puan">★ ${k.puan.toFixed(1)}</div>
+        ${k.stok > 0
+          ? `<div class="fiyat">${k.fiyat.toFixed(2)} ₺</div>`
+          : `<div class="stok-yok">Tükendi</div>`}
+        <button onclick="satinAl(${k.id})" ${k.stok <= 0 ? "disabled" : ""}>
+          ${k.stok > 0 ? "Sepete Ekle" : "Stokta Yok"}
+        </button>
+      </div>
+    </div>
+  `).join("");
+}
+
+// Sepete ekle = backend'de stoktan düş
+async function satinAl(id) {
+  const res = await fetch(`${API}/${id}/satin-al`, { method: "POST" });
+  if (res.ok) {
+    sepet++;
+    document.getElementById("sepetSayi").textContent = sepet;
+    kitaplariGetir(); // stok güncellensin
+  } else {
+    alert("Bu kitap stokta yok.");
+  }
+}
+
+kitaplariGetir();
+
+// ===== ADMİN PANELİ =====
+
+const modBtn = document.getElementById("modSwitch");
+let adminModu = false;
+
+modBtn.onclick = () => {
+  adminModu = !adminModu;
+  document.getElementById("magazaGorunum").style.display = adminModu ? "none" : "block";
+  document.getElementById("adminGorunum").style.display = adminModu ? "block" : "none";
+  modBtn.textContent = adminModu ? "🛍️ Mağaza" : "⚙️ Yönetim";
+  if (adminModu) adminTablosunuGetir();
+};
+
+// Tüm kitapları çekip admin tablosuna bas (filtre yok, hepsi görünsün)
+async function adminTablosunuGetir() {
+  try {
+    const res = await fetch(API);
+    const kitaplar = await res.json();
+    adminTabloyuCiz(kitaplar);
+  } catch {
+    document.getElementById("adminTablo").innerHTML =
+      `<tr><td colspan="7">⚠️ API'ye bağlanılamadı.</td></tr>`;
+  }
+}
+
+function adminTabloyuCiz(kitaplar) {
+  const tbody = document.getElementById("adminTablo");
+  if (!kitaplar.length) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#999;">Henüz kitap yok</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = kitaplar.map(k => `
+    <tr>
+      <td>${k.ad}</td>
+      <td>${k.yazar}</td>
+      <td>${k.kategori}</td>
+      <td>${k.fiyat.toFixed(2)} ₺</td>
+      <td class="${k.stok <= 3 ? 'stok-az' : ''}">${k.stok}</td>
+      <td>★ ${k.puan.toFixed(1)}</td>
+      <td>
+        <button class="satir-btn duzenle" onclick='duzenlemeyeBasla(${JSON.stringify(k)})'>Düzenle</button>
+        <button class="satir-btn sil" onclick="sil(${k.id}, '${k.ad.replace(/'/g, "\\'")}')">Sil</button>
+      </td>
+    </tr>
+  `).join("");
+}
+
+// Formu doldurup düzenleme moduna geç
+function duzenlemeyeBasla(k) {
+  document.getElementById("formBaslik").textContent = `Düzenle: ${k.ad}`;
+  document.getElementById("duzenleId").value = k.id;
+  document.getElementById("fAd").value = k.ad;
+  document.getElementById("fYazar").value = k.yazar;
+  document.getElementById("fFiyat").value = k.fiyat;
+  document.getElementById("fStok").value = k.stok;
+  document.getElementById("fKategori").value = k.kategori;
+  document.getElementById("fPuan").value = k.puan;
+  document.getElementById("kaydetBtn").textContent = "Güncelle";
+  document.getElementById("vazgecBtn").style.display = "inline-block";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+// Formu sıfırla (ekleme moduna dön)
+function formuSifirla() {
+  document.getElementById("formBaslik").textContent = "Yeni Kitap Ekle";
+  document.getElementById("duzenleId").value = "";
+  ["fAd","fYazar","fFiyat","fStok","fPuan"].forEach(id => document.getElementById(id).value = "");
+  document.getElementById("fKategori").value = "Roman";
+  document.getElementById("kaydetBtn").textContent = "Ekle";
+  document.getElementById("vazgecBtn").style.display = "none";
+}
+
+// Ekle veya Güncelle (id varsa PUT, yoksa POST)
+async function kaydet() {
+  const id = document.getElementById("duzenleId").value;
+  const ad = document.getElementById("fAd").value.trim();
+  const yazar = document.getElementById("fYazar").value.trim();
+  const fiyat = parseFloat(document.getElementById("fFiyat").value);
+  const stok = parseInt(document.getElementById("fStok").value);
+  const kategori = document.getElementById("fKategori").value;
+  const puan = parseFloat(document.getElementById("fPuan").value) || 0;
+
+  if (!ad || !yazar || isNaN(fiyat) || isNaN(stok)) {
+    alert("Lütfen tüm alanları doldurun (ad, yazar, fiyat, stok).");
+    return;
+  }
+
+  const govde = { ad, yazar, fiyat, stok, kategori, puan, kapakUrl: "" };
+
+  try {
+    const res = id
+      ? await fetch(`${API}/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: parseInt(id), ...govde })
+        })
+      : await fetch(API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(govde)
+        });
+
+    if (!res.ok) throw new Error();
+    formuSifirla();
+    adminTablosunuGetir();
+    kitaplariGetir();
+  } catch {
+    alert("Kaydedilemedi. Backend çalışıyor mu?");
+  }
+}
+
+// Sil
+async function sil(id, ad) {
+  if (!confirm(`"${ad}" silinsin mi?`)) return;
+  try {
+    const res = await fetch(`${API}/${id}`, { method: "DELETE" });
+    if (!res.ok) throw new Error();
+    adminTablosunuGetir();
+    kitaplariGetir();
+  } catch {
+    alert("Silinemedi. Backend çalışıyor mu?");
+  }
+}
+</script>
+</body>
+</html>
